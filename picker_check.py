@@ -5,7 +5,7 @@ import asyncio
 import subprocess
 from pathlib import Path
 import desktop
-from smoke import require_nested_session
+from nested_session import require_nested_session
 import sys
 
 from mcp import ClientSession, StdioServerParameters

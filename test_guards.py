@@ -1,10 +1,61 @@
 import io
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
 import unittest
 from unittest.mock import patch, MagicMock
+
+import bridge
 import desktop as d
+from nested_session import require_nested_session
 
 
 class Guards(unittest.TestCase):
+    def test_default_runner_does_not_launch_windows(self):
+        script = Path(__file__).with_name("isolated.py")
+        with (
+            patch.object(sys, "argv", [str(script)]),
+            patch("subprocess.call", return_value=0) as command,
+            patch("subprocess.Popen") as launch,
+            patch("builtins.print"),
+            self.assertRaises(SystemExit) as result,
+        ):
+            runpy.run_path(str(script), run_name="__main__")
+        self.assertEqual(result.exception.code, 0)
+        command.assert_called_once_with(
+            [sys.executable, "-m", "unittest", "-v", "test_guards"],
+            cwd=script.resolve().parent,
+        )
+        launch.assert_not_called()
+
+    def test_helpers_refuse_regular_sessions(self):
+        for display in ("wayland-1", "/run/user/1000/wayland-1"):
+            with (
+                patch.dict(
+                    os.environ,
+                    {"WAYLAND_DISPLAY": display, "XDG_RUNTIME_DIR": "/run/user/1000"},
+                ),
+                self.assertRaisesRegex(SystemExit, "isolated.py"),
+            ):
+                require_nested_session()
+
+    def test_request_limit_keeps_stream_open(self):
+        stream = MagicMock()
+        stream.readline.return_value = b'{"result": "ok"}\n'
+        overhead = len(json.dumps(["action", {"value": ""}]).encode()) + 1
+        fits = "a" * (8192 - overhead)
+        with patch.object(bridge, "stream", stream):
+            for value in (fits + "a", "é" * 1500):
+                with self.assertRaisesRegex(ValueError, "8192"):
+                    bridge.request("action", {"value": value})
+            stream.write.assert_not_called()
+            stream.close.assert_not_called()
+            self.assertEqual(bridge.request("action", {"value": fits}), "ok")
+            self.assertEqual(len(stream.write.call_args.args[0]), 8192)
+            self.assertEqual(bridge.request("status", {}), "ok")
+
     def test_lock(self):
         for state in ({"locked": True}, {}):
             with (

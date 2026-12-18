@@ -1,5 +1,8 @@
-import gi
-import sys
+from nested_session import require_nested_session
+
+require_nested_session()
+
+import gi  # noqa: E402
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GLib  # noqa: E402
@@ -19,12 +22,8 @@ box.pack_start(button, True, True, 0)
 
 
 def log(*args):
-    if (
-        "--live" in sys.argv
-        and args[0] == "TEXT"
-        and not "T3 verified".startswith(args[1])
-    ):
-        print("UNEXPECTED INPUT", flush=True)
+    # Keep accidental keystrokes out of test logs, even in the nested session.
+    if args[0] == "TEXT" and args[1] not in {"T3 verified", "Ab3!" * 40, "Hello, T3!"}:
         return
     print(*args, flush=True)
 
@@ -44,5 +43,5 @@ def show():
 
 
 GLib.timeout_add(1050, show)
-GLib.timeout_add_seconds(240 if "--live" in sys.argv else 65, lambda: Gtk.main_quit())
+GLib.timeout_add_seconds(65, lambda: Gtk.main_quit())
 Gtk.main()

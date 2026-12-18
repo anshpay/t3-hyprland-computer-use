@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 import desktop as d
 
+MAX_REQUEST_BYTES = 8192  # Includes the newline terminating each JSON request.
+
 gate = threading.Lock()
 owner = None
 generation_lock = threading.Lock()
@@ -103,7 +105,7 @@ class Handler(socketserver.StreamRequestHandler):
         with client_lock:
             clients.add(self)
         try:
-            while line := self.rfile.readline(8192):
+            while line := self.rfile.readline(MAX_REQUEST_BYTES):
                 if not line.endswith(b"\n"):
                     break
                 try:

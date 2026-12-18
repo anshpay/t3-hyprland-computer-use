@@ -32,7 +32,7 @@ Use a local, unlocked Hyprland session. We tested Hyprland 0.57.2 with its Lua d
    .venv/bin/python isolated.py
    ```
 
-   The first command should say **Hyprland ready**. The second opens a temporary nested desktop, types into a disposable GTK app, verifies its input events and exits. The automatic test can select only its fixture. [More tests and expected results](docs/testing.md).
+   The first command should say **Hyprland ready**. The second runs guard tests without opening a window. To see the optional GTK input test in a temporary nested desktop, run `.venv/bin/python isolated.py --visible`. [More tests and expected results](docs/testing.md).
 
 3. Create a dedicated T3 project on the same machine. In **Settings → Tools**, add a stdio server named `hyprland-desktop`. Use the absolute command and single argument printed by `./setup.sh`. Keep the environment default off and enable it for the project. You can also ask T3 to [add a server for one project](https://github.com/pingdotgg/t3code/blob/v0.1.16/docs/user/tools.md#per-project) and give it the printed values. The setup script creates a local virtual environment and leaves T3 and provider settings untouched.
 

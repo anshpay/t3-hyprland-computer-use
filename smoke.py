@@ -12,20 +12,9 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from PIL import Image
 import desktop
+from nested_session import require_nested_session
 
 HERE = Path(__file__).resolve().parent
-
-
-def require_nested_session():
-    root = Path(os.environ["XDG_RUNTIME_DIR"]).resolve()
-    if (
-        not __debug__
-        or root.parent != Path("/tmp")
-        or not root.name.startswith("t3-wayland-")
-        or root != Path.home().resolve()
-        or not (root / "test.lua").is_file()
-    ):
-        raise SystemExit("Use isolated.py to run this test on a temporary compositor.")
 
 
 def test_server(pid):
@@ -105,6 +94,11 @@ async def smoke(p):
         await call("snapshot", error="No active")
         await asyncio.sleep(0.4)
         frame, pixels = await call("start")
+        # A malformed request must leave the current connection and frame usable.
+        await call(
+            "action", dict(action="type", value="x" * 8192, frame=frame), error="8192"
+        )
+        await call("status")
         import socket
         import json
 

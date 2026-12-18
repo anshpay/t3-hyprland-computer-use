@@ -6,6 +6,7 @@ import sys
 import threading
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ImageContent
+import broker
 import desktop as d
 
 server = FastMCP("computer-use", log_level="ERROR")
@@ -15,14 +16,17 @@ lock = threading.Lock()
 
 def exchange(op, args):
     global stream
+    payload = json.dumps([op, args]).encode() + b"\n"
+    if len(payload) > broker.MAX_REQUEST_BYTES:
+        raise ValueError(
+            f"Desktop request exceeds {broker.MAX_REQUEST_BYTES} bytes. No input sent."
+        )
     with lock:
         if stream is None:
             d.connect_display()
-            import broker
-
             stream = broker.connect()
         try:
-            stream.write(json.dumps([op, args]).encode() + b"\n")
+            stream.write(payload)
             stream.flush()
             line = stream.readline(16 * 1024 * 1024)
             if not line.endswith(b"\n"):
