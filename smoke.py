@@ -76,11 +76,11 @@ async def smoke(p):
             text = result.content[0].text
             print(tool, text[:180])
             assert bool(result.isError) == bool(error) and (not error or error in text)
-            if not error and tool in {"start", "snapshot", "action"}:
+            if not error and tool in {"start", "snapshot", "action", "batch"}:
                 print(
                     "latency_ms",
                     tool,
-                    (args or {}).get("action", "-"),
+                    (args or {}).get("action", len((args or {}).get("steps", []))),
                     round(1000 * (time.perf_counter() - before)),
                 )
                 assert result.content[1].type == "image"
@@ -112,6 +112,7 @@ async def smoke(p):
         await asyncio.sleep(0.35)
         target = next(w for w in desktop.hypr("clients") if w["pid"] == p.pid)
         coords = [list(map(int, p.stdout.readline().split()[1:])) for _ in range(2)]
+        ex, ey = [int(a * b / c) for a, b, c in zip(coords[0], pixels, target["size"])]
         x, y = [int(a * b / c) for a, b, c in zip(coords[1], pixels, target["size"])]
         print("geom", coords, pixels, target["at"], target["size"], x, y)
         await call(
@@ -148,7 +149,35 @@ async def smoke(p):
         frame, _ = await call(
             "action", dict(action="right_click", x=x, y=y, frame=frame)
         )
-        await call("action", dict(action="double_click", x=x, y=y, frame=frame))
+        frame, _ = await call(
+            "action", dict(action="double_click", x=x, y=y, frame=frame)
+        )
+        # Invalid batch must fail before sending any input and keep the frame usable.
+        await call(
+            "batch",
+            dict(
+                frame=frame,
+                steps=[
+                    {"action": "click", "x": x, "y": y},
+                    {"action": "key", "value": "not_a_real_key"},
+                ],
+            ),
+            error="navigation",
+        )
+        # Multi-step batch: click entry, select all, retype, press Enter, and click Verify in one call.
+        await call(
+            "batch",
+            dict(
+                frame=frame,
+                steps=[
+                    {"action": "click", "x": ex, "y": ey},
+                    {"action": "key", "value": "ctrl+a"},
+                    {"action": "type", "value": "Hello, T3!"},
+                    {"action": "key", "value": "enter"},
+                    {"action": "click", "x": x, "y": y},
+                ],
+            ),
+        )
         await call("stop")
         await call("snapshot", error="No active")
         await call("start")
@@ -187,9 +216,9 @@ async def smoke(p):
             )
         )
         assert (
-            "TEXT Hello, T3!\n" in logs
-            and logs.count("RETURN") == 1
-            and logs.count("CLICK") == 3
+            logs.count("TEXT Hello, T3!\n") == 2
+            and logs.count("RETURN") == 2
+            and logs.count("CLICK") == 4
             and "TEXT " + long_text + "\n" in logs
         )
         await call("snapshot", error="No active")

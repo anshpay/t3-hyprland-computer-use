@@ -79,10 +79,13 @@ def perform(client, op, args):
         if op == "start":
             result = d.start_checked(cancelled)
             owner = client
+        elif op == "action":
+            result = d.action_checked(cancelled, **args)
+        elif op == "batch":
+            result = d.batch_checked(cancelled, **args)
         else:
             fn = {
                 "status": d.computer_status,
-                "action": d.computer_action,
                 "snapshot": d.computer_snapshot,
                 "stop": d.computer_stop,
             }[op]
@@ -91,7 +94,11 @@ def perform(client, op, args):
             d.desktop.clear()
             raise RuntimeError("Revoked.")
         if isinstance(result, list):
-            return [result[0], base64.b64encode(result[1].data).decode()]
+            return [
+                result[0],
+                base64.b64encode(result[1].data).decode(),
+                d.image_mime(result[1].data),
+            ]
         return result
     finally:
         if not d.desktop.lease:

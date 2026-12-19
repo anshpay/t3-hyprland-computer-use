@@ -43,9 +43,10 @@ def exchange(op, args):
         raise RuntimeError(response["error"])
     result = response["result"]
     if isinstance(result, list):
+        mime = result[2] if len(result) > 2 else "image/png"
         return [
             result[0],
-            ImageContent(type="image", data=result[1], mimeType="image/png"),
+            ImageContent(type="image", data=result[1], mimeType=mime),
         ]
     return result
 
@@ -74,6 +75,7 @@ for fn in (
     d.computer_start,
     d.computer_snapshot,
     d.computer_action,
+    d.computer_batch,
     d.computer_stop,
 ):
     register(fn)

@@ -60,9 +60,10 @@ To uninstall, revoke access, remove the server from T3, and close the agent sess
 | `computer_start` | Request local selection and return the first window image and frame ID |
 | `computer_snapshot` | Refresh the approved window image and replace the frame ID |
 | `computer_action` | Move, click, double-click, right-click, type or send a key using the latest frame ID |
+| `computer_batch` | Run 1–16 validated sequential actions (including short waits) and return one updated screenshot |
 | `computer_stop` | End the requesting session's grant |
 
-Each T3 session runs [a stdio bridge](bridge.py). A [shared broker](broker.py) gives one client at a time access to [the Hyprland driver](desktop.py). The driver captures the selected window with `grim -T`, maps image pixels to logical window coordinates and checks the target again inside the compositor before dispatch. A used frame, a frame older than 45 seconds, or a change in window geometry requires a new snapshot.
+Each T3 session runs [a stdio bridge](bridge.py). A [shared broker](broker.py) gives one client at a time access to [the Hyprland driver](desktop.py). The driver captures the selected window with `grim -t jpeg -T` (downscaling in C when the physical capture exceeds 1440×1080), maps image pixels to logical window coordinates, batches Hyprland IPC checks, monitors `.socket2.sock` continuously in the background for instant focus-loss revocation, and checks the target again inside the compositor before every dispatch. After an action, the driver performs a bounded frame-change check: if the first capture matches the previous screenshot, it waits 55 ms and captures once more (call `computer_snapshot` to refresh if an expected change is not visible yet). A used frame, a frame older than 45 seconds, or a change in window geometry requires a new snapshot.
 
 ## Limits and privacy
 
